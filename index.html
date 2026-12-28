@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ゆっくりステップ案内</title>
+<meta name="claude:search" content="足形の動きと音声で次の一歩を知らせる、ゆっくりしたダンスステップの練習ページです。足踏み、横、前後、かかと、ボックスの5種類を大きなボタンで選べます。">
+<style>
+:root{--bg:#fbf7f0;--fg:#222;--card:#fff;--line:#d8cfbf;--r:#d9480f;--l:#1864ab}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1a18;--fg:#f2efe9;--card:#272521;--line:#4a453c;--r:#ff8a50;--l:#6cb4f5}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;font-size:19px;line-height:1.6}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:4px 0 8px}
+button{font:inherit;font-weight:700;min-height:56px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--fg);padding:6px 10px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--fg);background:var(--fg);color:var(--bg)}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.note{border:2px solid var(--r);border-radius:12px;padding:8px 12px;font-size:17px}
+#say{font-size:30px;font-weight:800;text-align:center;min-height:2.8em;display:flex;align-items:center;justify-content:center;margin:6px 0}
+#next{text-align:center;min-height:1.6em}
+svg{width:100%;background:var(--card);border:2px solid var(--line);border-radius:16px}
+.foot{transition:transform .5s ease}
+.foot.move ellipse{stroke:var(--fg);stroke-width:4}
+#go{width:100%;font-size:26px;min-height:72px}
+</style>
+</head>
+<body>
+<main>
+<h1>ゆっくりステップ案内<small style="font-size:16px">（実験版）</small></h1>
+<div id="yt" style="aspect-ratio:16/9;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;border-radius:12px;overflow:hidden;font-size:16px">下の欄にYouTubeのURLを貼ってください</div>
+<p><input id="yurl" type="url" aria-label="YouTubeのURL" placeholder="YouTubeのURL" style="width:100%;box-sizing:border-box;font:inherit;padding:10px"></p>
+<button id="yload" style="width:100%">動画を表示</button>
+<button id="together" style="width:100%;margin-top:8px;min-height:72px;font-size:24px">動画と一緒にはじめる</button>
+<button id="ytap" style="width:100%;margin-top:8px">曲の拍に合わせて4回以上押す（速さ合わせ）</button>
+<p id="tapinfo"></p>
+<p class="note">机や手すりに<strong>つかまって</strong>行いましょう。不安な日は、いすに座って足だけ動かします。痛み・めまい・息苦しさがあれば、すぐに休んでください。</p>
+<div class="row" id="steps"></div>
+<div class="row" id="speeds"></div>
+<div class="row" id="music"></div>
+<div id="own" hidden>
+<p>曲のファイルを選んでください：<input type="file" id="file" accept="audio/*"></p>
+</div>
+<audio id="song" loop></audio>
+<div id="say" aria-live="polite">ステップを選んで「はじめる」</div>
+<svg viewBox="-130 -130 260 240" role="img" aria-label="上から見た足の位置。上が前です">
+  <text x="0" y="-110" text-anchor="middle" fill="currentColor" font-size="14">↑ 前</text>
+  <g stroke="var(--line)" stroke-dasharray="4 4"><line x1="-120" y1="0" x2="120" y2="0"/><line x1="0" y1="-100" x2="0" y2="100"/></g>
+  <g id="L" class="foot"><ellipse rx="17" ry="30" fill="var(--l)"/><text y="7" text-anchor="middle" fill="#fff" font-size="20">左</text></g>
+  <g id="R" class="foot"><ellipse rx="17" ry="30" fill="var(--r)"/><text y="7" text-anchor="middle" fill="#fff" font-size="20">右</text></g>
+</svg>
+<div id="next"></div>
+<button id="go">はじめる</button>
+<div class="row"><button id="voice" aria-pressed="true">声</button><button id="beat" aria-pressed="true">拍の音</button><button id="slowshow">1歩ずつ</button></div>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+// [ことば, 動かす足, x, y, タッチ]
+const S=[
+ ["左右4拍",[["いち、右足を右へ","R",60,0],["に、左足をそろえる","L",10,0],["さん、右足を右へ","R",95,0],["し、左足をそろえてタッチ","L",45,0,1],["いち、左足を左へ","L",10,0],["に、右足をそろえる","R",60,0],["さん、左足を左へ","L",-25,0],["し、右足をそろえてタッチ","R",25,0,1]]],
+ ["足踏み",[["右足を上げて下ろす","R",25,0,1],["左足を上げて下ろす","L",-25,0,1]]],
+ ["横ステップ",[["右足を右へ","R",75,0],["左足をそろえる","L",25,0],["左足を左へ","L",-25,0],["右足をそろえる","R",25,0]]],
+ ["前後ステップ",[["右足を前へ","R",25,-60],["左足をそろえる","L",-25,-60],["左足を後ろへ","L",-25,0],["右足をそろえる","R",25,0]]],
+ ["かかとタッチ",[["右のかかとを前に","R",25,-45],["右足を戻す","R",25,0],["左のかかとを前に","L",-25,-45],["左足を戻す","L",-25,0]]],
+ ["ボックス",[["左足を前へ","L",-25,-60],["右足を右へ","R",60,-60],["左足をそろえる","L",10,-60],["右足を後ろへ","R",60,0],["左足を左へ","L",-25,0],["右足をそろえる","R",25,0]]]
+];
+const SP=[["ゆっくり",2400],["ふつう",1700],["はやめ",1200]];
+const ROUNDS=4;
+let follow=false,player=null,step=0,speed=0,i=0,timer=null,ac=null,music=1,tapGap=0,taps=[];
+const gap=()=>music!==1&&tapGap?tapGap:SP[speed][1];
+// このページ用に作った短いメロディー（音の高さ Hz）
+const MEL=[523,659,784,659,880,784,659,587,523,587,659,784,698,659,587,523],BASS=[131,175,196,131];
+function tone(f,at,len,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(vol,at+.04);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+len+.02)}
+function melody(n){if(music!==1)return;try{ac=ac||new AudioContext();ac.resume();const t=ac.currentTime,h=gap()/2000;tone(BASS[Math.floor(n/4)%4],t,h*1.8,.12,"sine");tone(MEL[(n*2)%16],t,h*.95,.08,"triangle");tone(MEL[(n*2+1)%16],t+h,h*.95,.08,"triangle")}catch(e){}}
+function song(on){const a=$("song");if(on&&music===2&&a.getAttribute("src")){a.volume=.5;a.play().catch(()=>{})}else a.pause()}
+const put=(f,x,y,s=1)=>$(f).style.transform=`translate(${x}px,${y}px) scale(${s})`;
+function reset(){follow=false;clearTimeout(timer);timer=null;i=0;put("L",-25,0);put("R",25,0);$("L").classList.remove("move");$("R").classList.remove("move");$("go").textContent="はじめる";$("next").textContent="";song(false);window.speechSynthesis?.cancel()}
+function beep(){if($("beat").ariaPressed!=="true")return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=660;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.15);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.16)}catch(e){}}
+function speak(t){if($("voice").ariaPressed!=="true"||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="ja-JP";speechSynthesis.speak(u)}
+function one(){
+ const m=S[step][1],[t,f,x,y,tap]=m[i%m.length];
+ $("L").classList.remove("move");$("R").classList.remove("move");$(f).classList.add("move");
+ if(tap){put(f,x,y,1.25);setTimeout(()=>put(f,x,y),500)}else put(f,x,y);
+ $("say").textContent=t;speak(t);beep();melody(i);
+ $("next").textContent=`${Math.floor(i/m.length)+1}回目 ／ 次：${m[(i+1)%m.length][0]}`;
+ i++;
+}
+function run(){
+ if(!follow&&i>=S[step][1].length*ROUNDS){reset();$("say").textContent="よくできました！";speak("よくできました");return}
+ one();timer=setTimeout(run,gap());
+}
+function group(id,list,pick){list.forEach((n,k)=>{const b=document.createElement("button");b.textContent=n;b.ariaPressed=k===0;b.onclick=()=>{[...$(id).children].forEach(c=>c.ariaPressed=c===b);pick(k)};$(id).append(b)})}
+group("steps",S.map(s=>s[0]),k=>{step=k;reset();$("say").textContent=S[k][0]});
+group("speeds",SP.map(s=>s[0]),k=>{speed=k;tapGap=0;$("tapinfo").textContent=""});
+$("go").onclick=()=>{
+ if(timer){clearTimeout(timer);timer=null;song(false);$("go").textContent="つづける";window.speechSynthesis?.cancel();return}
+ $("go").textContent="とまる";song(true);
+ if(i===0){$("say").textContent="用意して…";speak("用意してください");timer=setTimeout(run,2500)}else run();
+};
+$("slowshow").onclick=()=>{clearTimeout(timer);timer=null;song(false);if(i>=S[step][1].length*ROUNDS)reset();one();$("go").textContent="つづける"};
+group("music",["曲なし","内蔵の曲","自分の曲"],k=>{music=k;$("own").hidden=k!==2;reset()});
+music=0;[...$("music").children].forEach((c,k)=>c.ariaPressed=k===0);
+function onState(e){
+ if(e.data===1){if(!timer){follow=true;$("go").textContent="とまる";song(true);run()}}
+ else if(e.data===2){if(follow&&timer){clearTimeout(timer);timer=null;follow=false;song(false);$("go").textContent="つづける";window.speechSynthesis?.cancel()}}
+ else if(e.data===0){follow=false;reset();$("say").textContent="よくできました！";speak("よくできました")}
+}
+function bind(f){if(window.YT&&YT.Player)player=new YT.Player(f,{events:{onStateChange:onState}})}
+window.onYouTubeIframeAPIReady=()=>{const f=$("yt").querySelector("iframe");if(f&&!player)bind(f)};
+document.head.append(Object.assign(document.createElement("script"),{src:"https://www.youtube.com/iframe_api"}));
+$("together").onclick=()=>{
+ if(!player?.playVideo){$("say").textContent="動画の準備中です。少し待ってもう一度押してください";return}
+ reset();try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+ speak("はじめます");player.seekTo(0);player.playVideo();
+};
+group.yt=()=>{const m=$("yurl").value.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/);if(!m){$("yt").textContent="YouTubeのURLを確認してください";return}
+const f=document.createElement("iframe");f.src="https://www.youtube.com/embed/"+m[1]+"?playsinline=1";f.title="YouTube動画";f.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";f.referrerPolicy="strict-origin-when-cross-origin";f.style.cssText="width:100%;height:100%;border:0";$("yt").replaceChildren(f);f.src+="&enablejsapi=1";player=null;bind(f)};
+$("yload").onclick=group.yt;
+$("yurl").value="https://www.youtube.com/watch?v=ru0K8uYEZWw";group.yt();
+tapGap=1062;$("tapinfo").textContent="Can't Stop the Feeling! に合わせて、1歩を約1.1秒（2拍）にしています";
+$("file").onchange=e=>{const f=e.target.files[0];if(f){reset();$("song").src=URL.createObjectURL(f)}};
+$("ytap").onclick=()=>{const n=performance.now();if(taps.length&&n-taps.at(-1)>2000)taps=[];taps.push(n);taps=taps.slice(-6);if(taps.length<4){$("tapinfo").textContent=`あと${4-taps.length}回`;return}
+let b=(taps.at(-1)-taps[0])/(taps.length-1);while(b<900)b*=2;tapGap=Math.round(b);$("tapinfo").textContent=`1歩を約${(tapGap/1000).toFixed(1)}秒にしました`};
+for(const id of["voice","beat"])$(id).onclick=e=>{const b=e.currentTarget;b.ariaPressed=b.ariaPressed!=="true";window.speechSynthesis?.cancel()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer)$("go").click()});
+reset();
+</script>
+</body>
+</html>
