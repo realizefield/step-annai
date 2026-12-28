@@ -21,25 +21,22 @@ svg{width:100%;background:var(--card);border:2px solid var(--line);border-radius
 .foot{transition:transform .5s ease}
 .foot.move ellipse{stroke:var(--fg);stroke-width:4}
 #go{width:100%;font-size:26px;min-height:72px}
+h1{font-size:18px;margin:0 0 4px}
+main{padding:6px 12px}
+#yt{width:min(100%,71vh);margin:0 auto}
+#say{font-size:22px;min-height:1.6em;margin:2px 0}
+svg{display:block;height:28vh;min-height:150px}
+#next{font-size:15px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair #together,.pair #go{font-size:19px!important;min-height:56px!important;margin:0!important;width:100%}
+.note{font-size:14px;padding:2px 10px;margin:6px 0}
+summary{cursor:pointer;font-weight:700;padding:10px 0}
 </style>
 </head>
 <body>
 <main>
 <h1>ゆっくりステップ案内<small style="font-size:16px">（実験版）</small></h1>
 <div id="yt" style="aspect-ratio:16/9;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;border-radius:12px;overflow:hidden;font-size:16px">下の欄にYouTubeのURLを貼ってください</div>
-<p><input id="yurl" type="url" aria-label="YouTubeのURL" placeholder="YouTubeのURL" style="width:100%;box-sizing:border-box;font:inherit;padding:10px"></p>
-<button id="yload" style="width:100%">動画を表示</button>
-<button id="together" style="width:100%;margin-top:8px;min-height:72px;font-size:24px">動画と一緒にはじめる</button>
-<button id="ytap" style="width:100%;margin-top:8px">曲の拍に合わせて4回以上押す（速さ合わせ）</button>
-<p id="tapinfo"></p>
-<p class="note">机や手すりに<strong>つかまって</strong>行いましょう。不安な日は、いすに座って足だけ動かします。痛み・めまい・息苦しさがあれば、すぐに休んでください。</p>
-<div class="row" id="steps"></div>
-<div class="row" id="speeds"></div>
-<div class="row" id="music"></div>
-<div id="own" hidden>
-<p>曲のファイルを選んでください：<input type="file" id="file" accept="audio/*"></p>
-</div>
-<audio id="song" loop></audio>
 <div id="say" aria-live="polite">ステップを選んで「はじめる」</div>
 <svg viewBox="-130 -130 260 240" role="img" aria-label="上から見た足の位置。上が前です">
   <text x="0" y="-110" text-anchor="middle" fill="currentColor" font-size="14">↑ 前</text>
@@ -48,8 +45,24 @@ svg{width:100%;background:var(--card);border:2px solid var(--line);border-radius
   <g id="R" class="foot"><ellipse rx="17" ry="30" fill="var(--r)"/><text y="7" text-anchor="middle" fill="#fff" font-size="20">右</text></g>
 </svg>
 <div id="next"></div>
+<div class="pair"><button id="together" style="width:100%;margin-top:8px;min-height:72px;font-size:24px">動画と一緒にはじめる</button>
 <button id="go">はじめる</button>
+</div>
+<p class="note">机などに<strong>つかまって</strong>。痛み・めまいがあれば休んでください。</p>
+<details><summary>設定（ステップ・速さ・曲・動画の変更）</summary>
+<div class="row" id="steps"></div>
+<div class="row" id="speeds"></div>
+<div class="row" id="music"></div>
+<div id="own" hidden>
+<p>曲のファイルを選んでください：<input type="file" id="file" accept="audio/*"></p>
+</div>
 <div class="row"><button id="voice" aria-pressed="true">声</button><button id="beat" aria-pressed="true">拍の音</button><button id="slowshow">1歩ずつ</button></div>
+<button id="ytap" style="width:100%;margin-top:8px">曲の拍に合わせて4回以上押す（速さ合わせ）</button>
+<p id="tapinfo"></p>
+<p><input id="yurl" type="url" aria-label="YouTubeのURL" placeholder="YouTubeのURL" style="width:100%;box-sizing:border-box;font:inherit;padding:10px"></p>
+<button id="yload" style="width:100%">動画を表示</button>
+</details>
+<audio id="song" loop></audio>
 </main>
 <script>
 const $=i=>document.getElementById(i);
