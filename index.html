@@ -49,6 +49,8 @@ summary{cursor:pointer;font-weight:700;padding:10px 0}
 <div class="pair"><button id="together" style="width:100%;margin-top:8px;min-height:72px;font-size:24px">動画と一緒にはじめる</button>
 <button id="go">はじめる</button>
 </div>
+<button id="ytap" style="width:100%;min-height:60px;margin-top:6px;font-size:19px">曲の拍に合わせてトントン（8回）</button>
+<p id="tapinfo" style="margin:2px 0;font-size:14px;text-align:center">動画を流しながら、手拍子のように押してください</p>
 <div class="pair" style="margin-top:6px"><button id="early">足を早く ◀</button><button id="late">▶ 足を遅く</button></div>
 <p id="leadinfo" style="margin:2px 0;font-size:14px;text-align:center"></p>
 <p class="note">机などに<strong>つかまって</strong>。痛み・めまいがあれば休んでください。</p>
@@ -60,8 +62,6 @@ summary{cursor:pointer;font-weight:700;padding:10px 0}
 <p>曲のファイルを選んでください：<input type="file" id="file" accept="audio/*"></p>
 </div>
 <div class="row"><button id="voice" aria-pressed="true">声</button><button id="beat" aria-pressed="true">拍の音</button><button id="slowshow">1歩ずつ</button></div>
-<button id="ytap" style="width:100%;margin-top:8px">曲の拍に合わせて4回以上押す（速さ合わせ）</button>
-<p id="tapinfo"></p>
 <p><input id="yurl" type="url" aria-label="YouTubeのURL" placeholder="YouTubeのURL" style="width:100%;box-sizing:border-box;font:inherit;padding:10px"></p>
 <button id="yload" style="width:100%">動画を表示</button>
 </details>
@@ -80,7 +80,7 @@ const S=[
 ];
 const SP=[["ゆっくり",2400],["ふつう",1700],["はやめ",1200]];
 const ROUNDS=4;
-let lead=0.3,follow=false,player=null,step=0,speed=0,i=0,timer=null,ac=null,music=1,tapGap=0,taps=[];
+let phase=0,beats=[],lead=0.25,follow=false,player=null,step=0,speed=0,i=0,timer=null,ac=null,music=1,tapGap=0,taps=[];
 const gap=()=>music!==1&&tapGap?tapGap:SP[speed][1];
 // このページ用に作った短いメロディー（音の高さ Hz）
 const MEL=[523,659,784,659,880,784,659,587,523,587,659,784,698,659,587,523],BASS=[131,175,196,131];
@@ -115,7 +115,7 @@ $("slowshow").onclick=()=>{clearTimeout(timer);timer=null;song(false);if(i>=S[st
 group("music",["曲なし","内蔵の曲","自分の曲"],k=>{music=k;$("own").hidden=k!==2;reset()});
 music=0;[...$("music").children].forEach((c,k)=>c.ariaPressed=k===0);
 function onState(e){
- if(e.data===1){if(!timer){follow=true;$("go").textContent="とまる";song(true);let last=-1;timer=setInterval(()=>{const k=Math.floor((player.getCurrentTime()+lead)/(gap()/1000));if(k!==last){last=k;i=k;one()}},30)}}
+ if(e.data===1){if(!timer){follow=true;$("go").textContent="とまる";song(true);let last=-1;timer=setInterval(()=>{const k=Math.floor((player.getCurrentTime()-phase+lead)/(gap()/1000));if(k!==last){last=k;i=k;one()}},30)}}
  else if(e.data===2){if(follow&&timer){clearTimeout(timer);timer=null;follow=false;song(false);$("go").textContent="つづける";window.speechSynthesis?.cancel()}}
  else if(e.data===0){follow=false;reset();$("say").textContent="よくできました！";speak("よくできました")}
 }
@@ -127,8 +127,8 @@ $("together").onclick=()=>{
  reset();try{ac=ac||new AudioContext();ac.resume()}catch(e){}
  speak("はじめます");player.seekTo(0);player.playVideo();
 };
-function shift(d){lead=Math.round((lead+d)*10)/10;try{localStorage.setItem("lead",lead)}catch(e){}$("leadinfo").textContent=`調整：${lead>=0?"+":""}${lead.toFixed(1)}秒（大きいほど早く動きます）`}
-try{const v=parseFloat(localStorage.getItem("lead"));if(!isNaN(v))lead=v}catch(e){}
+function shift(d){lead=Math.round((lead+d)*10)/10;try{localStorage.setItem("lead2",lead)}catch(e){}$("leadinfo").textContent=`調整：${lead>=0?"+":""}${lead.toFixed(1)}秒（大きいほど早く動きます）`}
+try{const v=parseFloat(localStorage.getItem("lead2"));if(!isNaN(v))lead=v}catch(e){}
 $("early").onclick=()=>shift(.1);$("late").onclick=()=>shift(-.1);shift(0);
 group.yt=()=>{const m=$("yurl").value.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/);if(!m){$("yt").textContent="YouTubeのURLを確認してください";return}
 const f=document.createElement("iframe");f.src="https://www.youtube.com/embed/"+m[1]+"?playsinline=1";f.title="YouTube動画";f.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";f.referrerPolicy="strict-origin-when-cross-origin";f.style.cssText="width:100%;height:100%;border:0";$("yt").replaceChildren(f);f.src+="&enablejsapi=1";player=null;bind(f)};
@@ -136,8 +136,17 @@ $("yload").onclick=group.yt;
 $("yurl").value="https://www.youtube.com/watch?v=ru0K8uYEZWw";group.yt();
 tapGap=1062;$("tapinfo").textContent="Can't Stop the Feeling! に合わせて、1歩を約1.1秒（2拍）にしています";
 $("file").onchange=e=>{const f=e.target.files[0];if(f){reset();$("song").src=URL.createObjectURL(f)}};
-$("ytap").onclick=()=>{const n=performance.now();if(taps.length&&n-taps.at(-1)>2000)taps=[];taps.push(n);taps=taps.slice(-6);if(taps.length<4){$("tapinfo").textContent=`あと${4-taps.length}回`;return}
-let b=(taps.at(-1)-taps[0])/(taps.length-1);while(b<900)b*=2;tapGap=Math.round(b);$("tapinfo").textContent=`1歩を約${(tapGap/1000).toFixed(1)}秒にしました`};
+$("ytap").onclick=()=>{
+ const video=player?.getPlayerState?.()===1,n=video?player.getCurrentTime():performance.now()/1000;
+ if(beats.length&&(n<beats.at(-1)||n-beats.at(-1)>2))beats=[];
+ beats.push(n);
+ if(beats.length<8){$("tapinfo").textContent=`あと${8-beats.length}回`;return}
+ // 押した時刻に直線を当てはめて、1拍の長さと拍の位置を求める
+ const t=beats.slice(-16),g=(t.at(-1)-t[0])/(t.length-1),x=t.map(v=>Math.round((v-t[0])/g)),mx=x.reduce((p,q)=>p+q)/x.length,my=t.reduce((p,q)=>p+q)/t.length;
+ const per=x.reduce((p,v,j)=>p+(v-mx)*(t[j]-my),0)/x.reduce((p,v)=>p+(v-mx)**2,0),start=my-per*mx;
+ const dur=per<0.9?per*2:per;tapGap=dur*1000;if(video)phase=start%dur;
+ $("tapinfo").textContent=`読み取りました（1分間に約${Math.round(60/per)}拍）。次の拍を予測して動きます`;
+};
 for(const id of["voice","beat"])$(id).onclick=e=>{const b=e.currentTarget;b.ariaPressed=b.ariaPressed!=="true";window.speechSynthesis?.cancel()};
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer)$("go").click()});
 reset();
